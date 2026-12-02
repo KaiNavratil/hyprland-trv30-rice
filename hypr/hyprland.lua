@@ -296,6 +296,13 @@ hl.window_rule({
     center = true,
 })
 
+hl.window_rule({
+    name = "java_stddraw_center",
+    match = { title = "^(Standard Draw)$" },
+    float = true,
+    center = true,
+})
+
 hl.layer_rule({
     name = "noanim_freeze",
     match = { namespace = "^(trv30-freeze|selection)$" },

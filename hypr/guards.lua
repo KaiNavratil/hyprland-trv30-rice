@@ -292,6 +292,55 @@ function M.reopen_last()
     os.execute(string.format('dunstify -u low -t 2000 "● REOPEN" "Restoring to %s:\\n%s"', space_str, display_name))
 end
 
+--- Rescues floating windows (such as XWayland/Java AWT frames) spawned off-screen back onto visible monitor bounds
+function M.rescue_offscreen_floating(win)
+    if not win or not win.address then return end
+
+    local function check_and_center()
+        pcall(function()
+            local cur = nil
+            for _, w in ipairs(hl.get_windows() or {}) do
+                if w.address == win.address then
+                    cur = w
+                    break
+                end
+            end
+            if not cur or not cur.floating or not cur.mapped then return end
+            if not cur.at or not cur.size then return end
+
+            local wx, wy = cur.at.x or 0, cur.at.y or 0
+            local ww, wh = cur.size.x or 0, cur.size.y or 0
+            if ww < 50 or wh < 50 then return end
+
+            local mons = hl.get_monitors() or {}
+            if #mons == 0 then return end
+
+            local visible = false
+            for _, m in ipairs(mons) do
+                local sc = (m.scale and m.scale > 0) and m.scale or 1
+                local odd = ((m.transform or 0) % 2) == 1
+                local lw = odd and (m.height / sc) or (m.width / sc)
+                local lh = odd and (m.width / sc) or (m.height / sc)
+                local mx, my = m.x or 0, m.y or 0
+
+                local ox = math.min(wx + ww, mx + lw) - math.max(wx, mx)
+                local oy = math.min(wy + wh, my + lh) - math.max(wy, my)
+                if ox >= 40 and oy >= 40 then
+                    visible = true
+                    break
+                end
+            end
+
+            if not visible then
+                hl.dispatch(hl.dsp.window.center({ window = "address:" .. cur.address }))
+            end
+        end)
+    end
+
+    check_and_center()
+    hl.timer(check_and_center, { timeout = 150, type = "oneshot" })
+end
+
 --- Sets up native event hooks
 function M.setup()
     -- Smart Split & Scratchpad Guard on window events
@@ -299,6 +348,7 @@ function M.setup()
         pcall(function()
             M.update_smart_split()
             if win then
+                M.rescue_offscreen_floating(win)
                 local ws_name = win.workspace and win.workspace.name
                 if ws_name and ws_name:find("^special:") and ws_name ~= "special:magic" and ws_name ~= "special:dev" and ws_name ~= "special:antigravity" and ws_name ~= "special:center" and ws_name ~= "special:radar" and ws_name ~= "special:display" and ws_name ~= "special:bluetooth" then
                     if win.fullscreen and win.fullscreen > 0 then
