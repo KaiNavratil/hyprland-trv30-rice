@@ -9,6 +9,7 @@ local HOME = os.getenv("HOME") or "/home/kaijnav"
 M._timers = {}
 M._fullscreen_state = {}
 M._last_focused = {}
+M._last_launch = {}
 local function set_timeout(fn, ms)
     local t
     t = hl.timer(function()
@@ -130,6 +131,9 @@ local SCRATCHPAD_CONFIG = {
         name = "roblox",
         class_pattern = "vinegar|roblox",
         cmd = "/home/kaijnav/.local/bin/vinegar",
+        proc_exact = "vinegar",
+        proc_pattern = "RobloxStudioBeta\\.exe",
+        launch_cooldown = 5,
         gaps_out = 0,
         gaps_in = 0,
         no_border = true,
@@ -488,7 +492,20 @@ function M.toggle(target, is_stack)
                 }))
                 has_window = true
             elseif cfg.cmd then
-                hl.exec_cmd(cfg.cmd)
+                local now = os.time()
+                local cooldown = cfg.launch_cooldown or 2
+                local recently_launched = M._last_launch[target] and (now - M._last_launch[target] < cooldown)
+                local running = false
+                if cfg.proc_exact then
+                    running = os.execute('pgrep -x "' .. cfg.proc_exact .. '" >/dev/null 2>&1') == true
+                end
+                if not running and cfg.proc_pattern then
+                    running = os.execute('pgrep -f "' .. cfg.proc_pattern .. '" >/dev/null 2>&1') == true
+                end
+                if not recently_launched and not running then
+                    M._last_launch[target] = now
+                    hl.exec_cmd(cfg.cmd)
+                end
             end
         elseif not has_window and target == "magic" then
             local spaces_mod = package.loaded["spaces"]
