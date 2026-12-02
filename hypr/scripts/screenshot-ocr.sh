@@ -8,17 +8,8 @@
 mkdir -p ~/Pictures/Screenshots
 FILE="$HOME/Pictures/Screenshots/ocr-$(date +%Y%m%d-%H%M%S).png"
 
-# Kill any stale slurp instance to avoid frozen crosshairs
-pkill -x slurp 2>/dev/null || true
-
-# Snip selection with Tokyo amber border
-GEOM=$(slurp -b '#0d0d0caa' -c '#f2a533' -w 2 -s '#f2a53322' 2>/dev/null)
-if [ -z "$GEOM" ]; then
-    exit 0
-fi
-
-# Capture the selected region
-grim -g "$GEOM" "$FILE"
+# Freeze screen and snip selection with Tokyo amber border (preserves hover popups)
+/home/kaijnav/.config/hypr/scripts/freeze-snip.sh "$FILE" -b '#0d0d0caa' -c '#f2a533' -w 2 -s '#f2a53322'
 
 if [ -f "$FILE" ]; then
     # 1. Save original capture image to CopyQ

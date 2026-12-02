@@ -294,6 +294,12 @@ hl.window_rule({
     center = true,
 })
 
+hl.layer_rule({
+    name = "noanim_freeze",
+    match = { namespace = "^(trv30-freeze|selection)$" },
+    no_anim = true,
+})
+
 -- ┌─────────────────────────────────────────────────────────────┐
 -- │ 7. DEVICE RULES (入力デバイスルール)                        │
 -- └─────────────────────────────────────────────────────────────┘

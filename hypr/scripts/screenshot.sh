@@ -2,13 +2,8 @@
 mkdir -p ~/Pictures/Screenshots
 FILE="$HOME/Pictures/Screenshots/screenshot-$(date +%Y%m%d-%H%M%S).png"
 
-# Take screenshot of selected area
-GEOM=$(slurp 2>/dev/null)
-if [ -z "$GEOM" ]; then
-    exit 0
-fi
-
-grim -g "$GEOM" "$FILE"
+# Freeze screen and capture selected area (preserves hover popups/tooltips)
+/home/kaijnav/.config/hypr/scripts/freeze-snip.sh "$FILE"
 
 # Check if screenshot was actually taken
 if [ -f "$FILE" ]; then
