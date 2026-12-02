@@ -107,6 +107,8 @@ hl.config({
         key_press_enables_dpms = true,
         animate_mouse_windowdragging = false,
         animate_manual_resizes = false,
+        allow_session_lock_restore = true,
+        lockdead_screen_delay = 2000,
     },
 
     xwayland = {
@@ -342,7 +344,8 @@ hl.bind("CTRL + Q", hl.dsp.exec_cmd("true"))
 hl.bind(mod .. " + T", guards.reopen_last)
 hl.bind(mod .. " + SHIFT + T", guards.reopen_last)
 hl.bind(mod .. " + CTRL + T", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mod .. " + M", hl.dsp.exec_cmd(CONFIG_DIR .. "/scripts/lock.sh"))
+hl.bind(mod .. " + M", hl.dsp.exec_cmd(CONFIG_DIR .. "/scripts/lock.sh"), { locked = true })
+hl.bind(mod .. " + SHIFT + M", hl.dsp.exec_cmd(CONFIG_DIR .. "/scripts/lock.sh --backup"), { locked = true })
 
 hl.bind(mod .. " + B", function() scratchpads.toggle("bluetooth") end)
 hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd(CONFIG_DIR .. "/scripts/toggle-usual-bluetooth.sh"))

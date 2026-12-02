@@ -909,7 +909,7 @@ class CommandCenterWindow(Gtk.ApplicationWindow):
                     subprocess.run(["sleep", "0.2"])
                     subprocess.run("grimblast copy area || grim ~/screenshot_$(date +%s).png", shell=True)
                 elif cmd == "lock":
-                    subprocess.run(["hyprlock"])
+                    subprocess.Popen(["bash", os.path.expanduser("~/.config/hypr/scripts/lock.sh")])
                 elif cmd == "suspend":
                     subprocess.run(["systemctl", "suspend"])
                 elif cmd == "drop_caches":
