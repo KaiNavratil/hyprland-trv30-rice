@@ -1,2 +1,7 @@
 #!/usr/bin/env bash
+if [ $# -eq 0 ]; then
+    if pgrep -x "vinegar" >/dev/null 2>&1 || pgrep -f "RobloxStudioBeta\.exe" >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
 exec flatpak run org.vinegarhq.Vinegar "$@"

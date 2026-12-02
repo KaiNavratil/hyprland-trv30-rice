@@ -131,8 +131,6 @@ local SCRATCHPAD_CONFIG = {
         name = "roblox",
         class_pattern = "vinegar|roblox",
         cmd = "/home/kaijnav/.local/bin/vinegar",
-        proc_exact = "vinegar",
-        proc_pattern = "RobloxStudioBeta\\.exe",
         launch_cooldown = 5,
         gaps_out = 0,
         gaps_in = 0,
@@ -495,14 +493,7 @@ function M.toggle(target, is_stack)
                 local now = os.time()
                 local cooldown = cfg.launch_cooldown or 2
                 local recently_launched = M._last_launch[target] and (now - M._last_launch[target] < cooldown)
-                local running = false
-                if cfg.proc_exact then
-                    running = os.execute('pgrep -x "' .. cfg.proc_exact .. '" >/dev/null 2>&1') == true
-                end
-                if not running and cfg.proc_pattern then
-                    running = os.execute('pgrep -f "' .. cfg.proc_pattern .. '" >/dev/null 2>&1') == true
-                end
-                if not recently_launched and not running then
+                if not recently_launched then
                     M._last_launch[target] = now
                     hl.exec_cmd(cfg.cmd)
                 end
