@@ -149,9 +149,18 @@ hl.window_rule({
 
 hl.window_rule({
     name = "workspace_special_music",
-    match = { class = "^([Ss]potify)$" },
+    match = { class = "^([Ss]potify)$", title = "^(.+)$" },
     workspace = "special:music silent",
+    suppress_event = "maximize activate activatefocus",
     tile = true,
+})
+
+hl.window_rule({
+    name = "spotify_dnd_popups",
+    match = { class = "^([Ss]potify)$", title = "^$" },
+    float = true,
+    no_initial_focus = true,
+    no_anim = true,
 })
 
 hl.window_rule({

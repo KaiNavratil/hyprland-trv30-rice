@@ -579,7 +579,9 @@ function M.toggle(target, is_stack)
                     end
                     hl.dispatch(hl.dsp.window.center({ window = "address:" .. w.address }))
                 else
-                    if w.floating then
+                    local is_popup = (not w.title or w.title == "") or
+                        (w.size and (w.size.x or 0) > 0 and (w.size.y or 0) > 0 and ((w.size.x or 0) < 400 or (w.size.y or 0) < 300))
+                    if w.floating and not is_popup then
                         hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address }))
                         hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
                     end

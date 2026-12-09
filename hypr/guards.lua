@@ -341,6 +341,39 @@ function M.rescue_offscreen_floating(win)
     hl.timer(check_and_center, { timeout = 150, type = "oneshot" })
 end
 
+local function is_transient_popup(win)
+    if not win then return true end
+    local t = win.title or ""
+    if t == "" then return true end
+    if win.size then
+        local w = win.size.x or 0
+        local h = win.size.y or 0
+        if w > 0 and h > 0 and (w < 400 or h < 300) then
+            return true
+        end
+    end
+    return false
+end
+
+local function enforce_scratchpad_tile(win, ws_name)
+    if not win or not ws_name or not ws_name:find("^special:") then return end
+    if ws_name == "special:magic" or ws_name == "special:dev" or ws_name == "special:antigravity"
+       or ws_name == "special:center" or ws_name == "special:radar" or ws_name == "special:display"
+       or ws_name == "special:bluetooth" then
+        return
+    end
+    if is_transient_popup(win) then return end
+
+    if win.fullscreen and win.fullscreen > 0 then
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. win.address }))
+        hl.dispatch(hl.dsp.window.fullscreen())
+    end
+    if win.floating then
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. win.address }))
+        hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
+    end
+end
+
 --- Sets up native event hooks
 function M.setup()
     -- Smart Split & Scratchpad Guard on window events
@@ -350,16 +383,7 @@ function M.setup()
             if win then
                 M.rescue_offscreen_floating(win)
                 local ws_name = win.workspace and win.workspace.name
-                if ws_name and ws_name:find("^special:") and ws_name ~= "special:magic" and ws_name ~= "special:dev" and ws_name ~= "special:antigravity" and ws_name ~= "special:center" and ws_name ~= "special:radar" and ws_name ~= "special:display" and ws_name ~= "special:bluetooth" then
-                    if win.fullscreen and win.fullscreen > 0 then
-                        hl.dispatch(hl.dsp.focus({ window = "address:" .. win.address }))
-                        hl.dispatch(hl.dsp.window.fullscreen())
-                    end
-                    if win.floating then
-                        hl.dispatch(hl.dsp.focus({ window = "address:" .. win.address }))
-                        hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-                    end
-                end
+                enforce_scratchpad_tile(win, ws_name)
                 M.check_scratchpad_guard(win)
             end
         end)
@@ -380,16 +404,7 @@ function M.setup()
     hl.on("window.move_to_workspace", function(win, ws)
         pcall(function()
             if win and ws then
-                if ws.name and ws.name:find("^special:") and ws.name ~= "special:magic" and ws.name ~= "special:dev" and ws.name ~= "special:antigravity" and ws.name ~= "special:center" and ws.name ~= "special:radar" and ws.name ~= "special:display" and ws.name ~= "special:bluetooth" then
-                    if win.fullscreen and win.fullscreen > 0 then
-                        hl.dispatch(hl.dsp.focus({ window = "address:" .. win.address }))
-                        hl.dispatch(hl.dsp.window.fullscreen())
-                    end
-                    if win.floating then
-                        hl.dispatch(hl.dsp.focus({ window = "address:" .. win.address }))
-                        hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-                    end
-                end
+                enforce_scratchpad_tile(win, ws.name)
                 M.check_scratchpad_guard(win, ws.name)
             end
         end)
