@@ -18,9 +18,10 @@ if [ "$MODE" = "screen" ]; then
     # Screen-off only (laptop stays running in background, but both screens black)
     dunstify -a "osd" -r 9998 -u normal "💤 TURNING OFF SCREENS" "Press any key on keyboard to wake"
     sleep 0.5
-    # Lock session and turn off DPMS
+    # Lock session, turn off peripheral lights, and turn off DPMS
     loginctl lock-session
     sleep 0.5
+    python3 ~/.config/hypr/scripts/peripheral-lights.py off >/dev/null 2>&1 &
     hyprctl dispatch dpms off
     exit 0
 fi
@@ -28,6 +29,7 @@ fi
 # Full Sleep / Suspend mode
 dunstify -a "osd" -r 9998 -u normal "💤 GOING TO SLEEP" "Press any keyboard key or power button to wake"
 sleep 0.5
+python3 ~/.config/hypr/scripts/peripheral-lights.py off >/dev/null 2>&1 || true
 
 # Suspend system with -i to ignore any inhibitors (hypridle will trigger lock)
 systemctl suspend -i

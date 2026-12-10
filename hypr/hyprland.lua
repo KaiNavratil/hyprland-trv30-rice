@@ -503,6 +503,8 @@ hl.on("hyprland.start", function()
 
     -- Background utilities & daemons
     hl.exec_cmd("python3 " .. CONFIG_DIR .. "/scripts/audio-guard.py")
+    hl.exec_cmd("python3 " .. CONFIG_DIR .. "/scripts/notification-click-handler.py")
+    hl.exec_cmd("python3 " .. CONFIG_DIR .. "/scripts/lights-guard.py")
     hl.exec_cmd("python3 " .. CONFIG_DIR .. "/scripts/session-restorer.py")
     hl.exec_cmd("env WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 python3 " .. CONFIG_DIR .. "/desktop-radar/app.py")
 
