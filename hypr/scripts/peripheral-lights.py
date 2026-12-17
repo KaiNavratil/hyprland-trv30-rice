@@ -7,6 +7,7 @@ Turns off & restores lighting for:
   3. External USB mice (0b05:1c8f ASUS ROG Harpe Mini Core, 1532:* Razer) via HID / USB sysfs
 """
 import ctypes
+import fcntl
 import glob
 import os
 import subprocess
@@ -91,72 +92,80 @@ def control_monsgeek(turn_on: bool):
     ensure_state_dir()
     state_file = os.path.join(STATE_DIR, "monsgeek_disabled")
 
-    # Prefer hidraw if permissions allow; fallback to libusb Interface 2
-    for prefer_hidraw in (True, False):
-        lib = load_hidapi(prefer_hidraw=prefer_hidraw)
-        if not lib:
-            continue
-        try:
-            lib.hid_init()
-            path = find_hid_path(lib, 0x3151, 0x5029, iface=2)
-            if not path and prefer_hidraw:
-                path = find_hid_path(lib, 0x3151, 0x5029, usage_page=0xFFFF)
-            if not path:
-                lib.hid_exit()
+    attempts = 3 if turn_on else 1
+    for attempt in range(attempts):
+        # Prefer hidraw if permissions allow; fallback to libusb Interface 2
+        for prefer_hidraw in (True, False):
+            lib = load_hidapi(prefer_hidraw=prefer_hidraw)
+            if not lib:
                 continue
-
-            dev = lib.hid_open_path(path)
-            if not dev:
-                lib.hid_exit()
-                continue
-
             try:
-                if not turn_on:
-                    # Query current LED disable flag (0x85)
-                    q = (ctypes.c_ubyte * 65)()
-                    q[0] = 0x00
-                    q[1] = 0x85
-                    q[8] = (0xFF - 0x85) & 0xFF
-                    lib.hid_send_feature_report(ctypes.c_void_p(dev), q, 65)
-                    resp = (ctypes.c_ubyte * 65)()
-                    resp[0] = 0x00
-                    rc = lib.hid_get_feature_report(ctypes.c_void_p(dev), resp, 65)
-                    prev_disabled = 0
-                    if rc >= 3 and resp[1] == 0x85:
-                        prev_disabled = int(resp[2])
-                    with open(state_file, "w") as f:
-                        f.write(str(prev_disabled))
+                lib.hid_init()
+                path = find_hid_path(lib, 0x3151, 0x5029, iface=2)
+                if not path and prefer_hidraw:
+                    path = find_hid_path(lib, 0x3151, 0x5029, usage_page=0xFFFF)
+                if not path:
+                    lib.hid_exit()
+                    continue
 
-                    # Set LED disable = 1 (turn off RGB without overwriting mode/colors)
-                    p = (ctypes.c_ubyte * 65)()
-                    p[0] = 0x00
-                    p[1] = 0x05
-                    p[2] = 0x01
-                    p[8] = (0xFF - ((0x05 + 0x01) & 0xFF)) & 0xFF
-                    lib.hid_send_feature_report(ctypes.c_void_p(dev), p, 65)
-                else:
-                    prev_disabled = 0
-                    if os.path.exists(state_file):
-                        try:
-                            prev_disabled = int(open(state_file).read().strip() or "0")
-                        except Exception:
-                            prev_disabled = 0
-                    if prev_disabled == 0:
+                dev = lib.hid_open_path(path)
+                if not dev:
+                    lib.hid_exit()
+                    continue
+
+                try:
+                    if not turn_on:
+                        # Query current LED disable flag (0x85)
+                        q = (ctypes.c_ubyte * 65)()
+                        q[0] = 0x00
+                        q[1] = 0x85
+                        q[8] = (0xFF - 0x85) & 0xFF
+                        lib.hid_send_feature_report(ctypes.c_void_p(dev), q, 65)
+                        resp = (ctypes.c_ubyte * 65)()
+                        resp[0] = 0x00
+                        rc = lib.hid_get_feature_report(ctypes.c_void_p(dev), resp, 65)
+                        prev_disabled = 0
+                        if rc >= 3 and resp[1] == 0x85:
+                            prev_disabled = int(resp[2])
+                        with open(state_file, "w") as f:
+                            f.write(str(prev_disabled))
+
+                        # Set LED disable = 1 (turn off RGB without overwriting mode/colors)
                         p = (ctypes.c_ubyte * 65)()
                         p[0] = 0x00
                         p[1] = 0x05
-                        p[2] = 0x00
-                        p[8] = (0xFF - 0x05) & 0xFF
+                        p[2] = 0x01
+                        p[8] = (0xFF - ((0x05 + 0x01) & 0xFF)) & 0xFF
                         lib.hid_send_feature_report(ctypes.c_void_p(dev), p, 65)
-                return True
-            finally:
-                lib.hid_close(ctypes.c_void_p(dev))
-                lib.hid_exit()
-        except Exception:
-            try:
-                lib.hid_exit()
+                    else:
+                        prev_disabled = 0
+                        if os.path.exists(state_file):
+                            try:
+                                prev_disabled = int(open(state_file).read().strip() or "0")
+                            except Exception:
+                                prev_disabled = 0
+                            try:
+                                os.remove(state_file)
+                            except Exception:
+                                pass
+                        if prev_disabled == 0:
+                            p = (ctypes.c_ubyte * 65)()
+                            p[0] = 0x00
+                            p[1] = 0x05
+                            p[2] = 0x00
+                            p[8] = (0xFF - 0x05) & 0xFF
+                            lib.hid_send_feature_report(ctypes.c_void_p(dev), p, 65)
+                    return True
+                finally:
+                    lib.hid_close(ctypes.c_void_p(dev))
+                    lib.hid_exit()
             except Exception:
-                pass
+                try:
+                    lib.hid_exit()
+                except Exception:
+                    pass
+        if attempt + 1 < attempts:
+            time.sleep(0.35)
     return False
 
 
@@ -305,10 +314,29 @@ def main():
         print("Usage: peripheral-lights.py <on|off>", file=sys.stderr)
         sys.exit(1)
 
+    ensure_state_dir()
+    lock_path = os.path.join(STATE_DIR, "lock")
+    off_active = os.path.join(STATE_DIR, "off_active")
     turn_on = sys.argv[1] == "on"
-    set_thinkpad_kbd(turn_on)
-    control_monsgeek(turn_on)
-    control_usb_mice_sysfs(turn_on)
+
+    with open(lock_path, "w") as lock_fp:
+        fcntl.flock(lock_fp, fcntl.LOCK_EX)
+        if not turn_on:
+            # Prevent duplicate off invocations from overwriting saved pre-sleep state
+            if os.path.exists(off_active):
+                return
+            with open(off_active, "w") as f:
+                f.write("1\n")
+        else:
+            if os.path.exists(off_active):
+                try:
+                    os.remove(off_active)
+                except Exception:
+                    pass
+
+        set_thinkpad_kbd(turn_on)
+        control_monsgeek(turn_on)
+        control_usb_mice_sysfs(turn_on)
 
 
 if __name__ == "__main__":

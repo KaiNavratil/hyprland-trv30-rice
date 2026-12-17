@@ -43,6 +43,10 @@ def main():
     sock_path = f"{xdg}/hypr/{his}/.socket2.sock"
     lights_are_off = False
 
+    # Recover lights cleanly on daemon start if displays are currently active
+    if not get_all_displays_off():
+        apply_lights(True)
+
     while True:
         try:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
