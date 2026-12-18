@@ -136,7 +136,9 @@ def control_monsgeek(turn_on: bool):
                         p[1] = 0x05
                         p[2] = 0x01
                         p[8] = (0xFF - ((0x05 + 0x01) & 0xFF)) & 0xFF
-                        lib.hid_send_feature_report(ctypes.c_void_p(dev), p, 65)
+                        rc_set = lib.hid_send_feature_report(ctypes.c_void_p(dev), p, 65)
+                        if rc_set < 0:
+                            continue
                     else:
                         prev_disabled = 0
                         if os.path.exists(state_file):
@@ -144,17 +146,20 @@ def control_monsgeek(turn_on: bool):
                                 prev_disabled = int(open(state_file).read().strip() or "0")
                             except Exception:
                                 prev_disabled = 0
-                            try:
-                                os.remove(state_file)
-                            except Exception:
-                                pass
                         if prev_disabled == 0:
                             p = (ctypes.c_ubyte * 65)()
                             p[0] = 0x00
                             p[1] = 0x05
                             p[2] = 0x00
                             p[8] = (0xFF - 0x05) & 0xFF
-                            lib.hid_send_feature_report(ctypes.c_void_p(dev), p, 65)
+                            rc_set = lib.hid_send_feature_report(ctypes.c_void_p(dev), p, 65)
+                            if rc_set < 0:
+                                continue
+                        if os.path.exists(state_file):
+                            try:
+                                os.remove(state_file)
+                            except Exception:
+                                pass
                     return True
                 finally:
                     lib.hid_close(ctypes.c_void_p(dev))

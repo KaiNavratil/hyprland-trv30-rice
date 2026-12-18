@@ -17,33 +17,57 @@ if [ "$EUID" -ne 0 ]; then
     exec sudo bash "$0" "$@"
 fi
 
-# 1. Install Udev Rule: Disable USB autosuspend and buggy remote wakeup
-echo "[1/3] Installing udev power management rule..."
+# 1. Install Udev Rule: Disable USB autosuspend, faulty remote wakeup, and grant hidraw access
+echo "[1/4] Installing udev power management & hidraw rules..."
 cat << 'EOF' > /etc/udev/rules.d/99-monsgeek-keyboard.rules
 # MonsGeek / Akko USB Keyboard (Vendor 3151, Product 5029)
-# 1. Keep USB port powered on (disable kernel autosuspend)
-ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5029", ATTR{power/control}="on", ATTR{power/autosuspend}="-1"
+# 1. Keep USB device port powered on and disable faulty remote wakeup (usb_device only)
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5029", ATTR{power/control}="on", ATTR{power/autosuspend}="-1", ATTR{power/wakeup}="disabled"
 
-# 2. Disable faulty remote wakeup that hangs keyboard MCU during AMD s2idle
-ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5029", ATTR{power/wakeup}="disabled"
-
-# 3. Allow user-space access so software reset tools can recover without replugging
+# 2. Allow user-space access to USB & hidraw nodes so LED toggles do not detach kernel usbhid
 SUBSYSTEM=="usb", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5029", MODE="0666", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5029", MODE="0666", TAG+="uaccess"
 EOF
 
-# 2. Install Systemd Sleep Resume Hook: Automatically re-enumerates keyboard on wake
-echo "[2/3] Installing systemd resume recovery hook..."
+# 2. Install Systemd Sleep Hook: Quiesce USB port cleanly before s2idle and re-enable on wake
+echo "[2/4] Installing systemd sleep & resume recovery hook..."
 mkdir -p /etc/systemd/system-sleep/
 cat << 'EOF' > /etc/systemd/system-sleep/monsgeek-keyboard-resume.sh
 #!/bin/sh
-# Automatically resets the MonsGeek keyboard upon waking from sleep / suspend
-# Prevents having to manually unplug and replug the USB cable.
+# Safely quiesces the MonsGeek USB port before s2idle suspend (avoiding xhci_hcd -EBUSY / -16
+# disconnects) and re-enables / resets it upon waking so no physical replug is needed.
+
+STATE_FILE="/run/monsgeek-sleep-ports"
 
 case "$1/$2" in
+  pre/*)
+    : > "$STATE_FILE"
+    for dev in /sys/bus/usb/devices/*; do
+      [ -f "$dev/idVendor" ] && [ -f "$dev/idProduct" ] || continue
+      V=$(cat "$dev/idVendor" 2>/dev/null)
+      P=$(cat "$dev/idProduct" 2>/dev/null)
+      if [ "$V" = "3151" ] && [ "$P" = "5029" ] && [ -e "$dev/port" ]; then
+        PORT_DIR=$(readlink -f "$dev/port" 2>/dev/null)
+        if [ -n "$PORT_DIR" ] && [ -w "$PORT_DIR/disable" ]; then
+          echo "$PORT_DIR" >> "$STATE_FILE"
+          echo 1 > "$PORT_DIR/disable" 2>/dev/null || true
+        fi
+      fi
+    done
+    ;;
   post/*)
-    # Wait briefly for AMD xHCI root hub to power back up
-    sleep 0.5
-    if /usr/bin/lsusb -d 3151:5029 >/dev/null 2>&1; then
+    # Wait briefly for AMD xHCI root hub to power back up before re-enabling port
+    sleep 0.4
+    RESTORED=0
+    if [ -s "$STATE_FILE" ]; then
+      while IFS= read -r PORT_DIR; do
+        [ -n "$PORT_DIR" ] && [ -w "$PORT_DIR/disable" ] || continue
+        echo 0 > "$PORT_DIR/disable" 2>/dev/null || true
+        RESTORED=1
+      done < "$STATE_FILE"
+    fi
+    rm -f "$STATE_FILE"
+    if [ "$RESTORED" -eq 0 ] && /usr/bin/lsusb -d 3151:5029 >/dev/null 2>&1; then
       /usr/bin/usbreset 3151:5029 >/dev/null 2>&1 || true
     fi
     ;;
@@ -52,9 +76,9 @@ EOF
 chmod +x /etc/systemd/system-sleep/monsgeek-keyboard-resume.sh
 
 # 3. Reload and trigger udev rules immediately
-echo "[3/3] Applying udev rules to currently connected devices..."
+echo "[3/4] Applying udev rules to currently connected devices..."
 udevadm control --reload-rules
-udevadm trigger --subsystem-match=usb
+udevadm trigger --subsystem-match=usb --subsystem-match=hidraw
 
 # Apply live power settings to connected keyboard right now
 for dev in /sys/bus/usb/devices/*; do

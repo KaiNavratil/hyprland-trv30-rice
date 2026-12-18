@@ -25,6 +25,7 @@ if [ "$EVENT" = "close" ]; then
         fi
     else
         # Normal behavior: Always suspend on lid close, even when external monitor is connected!
+        python3 ~/.config/hypr/scripts/peripheral-lights.py off >/dev/null 2>&1 || true
         systemctl suspend -i
     fi
 elif [ "$EVENT" = "open" ]; then
